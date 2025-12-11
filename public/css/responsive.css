@@ -1,0 +1,66 @@
+/* Responsive Styles */
+@media (max-width: 768px) {
+    .login-container {
+        width: 100%;
+        max-width: 350px;
+    }
+
+    .login-header h1 {
+        font-size: 28px;
+    }
+
+    .login-form {
+        gap: 15px;
+    }
+
+    label {
+        font-size: 13px;
+    }
+
+    input[type="email"],
+    input[type="password"] {
+        font-size: 14px;
+    }
+
+    button {
+        font-size: 14px;
+        padding: 10px 0;
+    }
+
+    .login-footer p {
+        font-size: 10px;
+    }
+}
+
+@media (max-width: 480px) {
+    .login-container {
+        width: 100%;
+        padding: 15px;
+    }
+
+    .login-header h1 {
+        font-size: 24px;
+    }
+
+    .login-form {
+        gap: 12px;
+    }
+
+    label {
+        font-size: 12px;
+    }
+
+    input[type="email"],
+    input[type="password"] {
+        font-size: 13px;
+    }
+
+    button {
+        font-size: 14px;
+        padding: 10px 0;
+    }
+
+    .login-footer p {
+        font-size: 9px;
+    }
+}

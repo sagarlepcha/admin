@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Eshop</title>
+    <link rel="stylesheet" href="../css/dashboard.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="logo">
+            <h2>Eshop Admin</h2>
+        </div>
+        <ul class="nav-links">
+           <li><a href="#" class="active"><i>📊</i> <span>Dashboard</span></a></li>
+            <li><a href="users.html"><i>👥</i> <span>Users</span></a></li>
+            <li><a href="products.html"><i>📦</i> <span>Products</span></a></li>
+            <li><a href="categories.html" ><i>📑</i> <span>Categories</span></a></li>
+            <li><a href="orders.html"><i>🛒</i> <span>Orders</span></a></li>
+        </ul>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Header -->
+        <div class="header">
+            <h1>Dashboard Overview</h1>
+            <div class="user-info">
+                <span id="userEmail">admin@eshop.com</span>
+                <button class="btn btn-danger" id="logoutBtn">Logout</button>
+            </div>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card users-card">
+                <h3>Total Users</h3>
+                <div class="value" id="totalUsers">0</div>
+                <div class="icon">👥</div>
+            </div>
+            <div class="stat-card products-card">
+                <h3>Total Products</h3>
+                <div class="value" id="totalProducts">0</div>
+                <div class="icon">📦</div>
+            </div>
+            <div class="stat-card orders-card">
+                <h3>Total Orders</h3>
+                <div class="value" id="totalOrders">0</div>
+                <div class="icon">🛒</div>
+            </div>
+            <div class="stat-card revenue-card">
+                <h3>Revenue</h3>
+                <div class="value" id="totalRevenue">$0</div>
+                <div class="icon">💰</div>
+            </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="charts-grid">
+            <!-- Orders Chart -->
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h2>Orders Overview</h2>
+                    <div class="chart-controls">
+                        <select id="timeRange">
+                            <option value="week">Last Week</option>
+                            <option value="month">Last Month</option>
+                            <option value="quarter">Last Quarter</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="chart-canvas">
+                    <canvas id="ordersChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Categories Chart -->
+            <div class="chart-container">
+                <div class="chart-header">
+                    <h2>Products by Category</h2>
+                </div>
+                <div class="chart-canvas">
+                    <canvas id="categoriesChart"></canvas>
+                </div>
+                <div class="chart-legend" id="categoriesLegend">
+                    <!-- Legend will be generated dynamically -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Activity -->
+        <div class="recent-activity">
+            <h2>Recent Activity</h2>
+            <div class="activity-list" id="recentActivity">
+                <!-- Activity items will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:3000/api/v1';
+        let ordersChart, categoriesChart;
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const token = localStorage.getItem('adminToken');
+            const userEmail = localStorage.getItem('userEmail');
+
+            // Redirect to login if not authenticated
+            if (!token) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            // Set user email
+            if (userEmail) {
+                document.getElementById('userEmail').textContent = userEmail;
+            }
+
+            // Logout functionality
+            document.getElementById('logoutBtn').addEventListener('click', function() {
+                localStorage.removeItem('adminToken');
+                localStorage.removeItem('userEmail');
+                window.location.href = '/';
+            });
+
+            // Load dashboard data
+            loadDashboardData();
+            initializeCharts();
+
+            // Time range change handler
+            document.getElementById('timeRange').addEventListener('change', function() {
+                updateOrdersChart(this.value);
+            });
+        });
+
+        async function loadDashboardData() {
+            try {
+                const token = localStorage.getItem('adminToken');
+                
+                // Load users count
+                const usersResponse = await fetch(`${API_BASE_URL}/users/get/count`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                if (usersResponse.ok) {
+                    const usersData = await usersResponse.json();
+                    document.getElementById('totalUsers').textContent = usersData.userCount;
+                }
+
+                // Load products count
+                const productsResponse = await fetch(`${API_BASE_URL}/products/get/count`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                if (productsResponse.ok) {
+                    const productsData = await productsResponse.json();
+                    document.getElementById('totalProducts').textContent = productsData.productCount;
+                }
+
+                // Load orders count
+                const ordersResponse = await fetch(`${API_BASE_URL}/orders/get/count`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                if (ordersResponse.ok) {
+                    const ordersData = await ordersResponse.json();
+                    document.getElementById('totalOrders').textContent = ordersData.orderCount;
+                }
+
+                // Load total sales
+                const salesResponse = await fetch(`${API_BASE_URL}/orders/get/totalsales`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                if (salesResponse.ok) {
+                    const salesData = await salesResponse.json();
+                    document.getElementById('totalRevenue').textContent = `$${(salesData.totalsales || 0).toFixed(2)}`;
+                }
+
+                // Load recent activity
+                loadRecentActivity();
+                loadCategoriesData();
+
+            } catch (error) {
+                console.error('Error loading dashboard data:', error);
+            }
+        }
+
+        function initializeCharts() {
+            // Orders Chart (Line Chart)
+            const ordersCtx = document.getElementById('ordersChart').getContext('2d');
+            ordersChart = new Chart(ordersCtx, {
+                type: 'line',
+                data: {
+                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    datasets: [{
+                        label: 'Orders',
+                        data: [12, 19, 8, 15, 22, 18, 25],
+                        borderColor: '#4361ee',
+                        backgroundColor: 'rgba(67, 97, 238, 0.1)',
+                        borderWidth: 2,
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+
+            // Categories Chart (Doughnut Chart)
+            const categoriesCtx = document.getElementById('categoriesChart').getContext('2d');
+            categoriesChart = new Chart(categoriesCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Electronics', 'Clothing', 'Books', 'Home & Garden'],
+                    datasets: [{
+                        data: [35, 25, 20, 20],
+                        backgroundColor: [
+                            '#4361ee',
+                            '#4cc9f0',
+                            '#f8961e',
+                            '#f72585'
+                        ],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    cutout: '60%'
+                }
+            });
+        }
+
+        async function updateOrdersChart(timeRange) {
+            try {
+                // Simulate API call to get order data based on time range
+                const token = localStorage.getItem('adminToken');
+                
+                // This would be your actual API endpoint for order statistics
+                // const response = await fetch(`${API_BASE_URL}/orders/stats?range=${timeRange}`, {
+                //     headers: { 'Authorization': `Bearer ${token}` }
+                // });
+                
+                // For demo purposes, using mock data
+                let labels, data;
+                
+                switch(timeRange) {
+                    case 'week':
+                        labels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                        data = [12, 19, 8, 15, 22, 18, 25];
+                        break;
+                    case 'month':
+                        labels = ['Week 1', 'Week 2', 'Week 3', 'Week 4'];
+                        data = [85, 92, 78, 105];
+                        break;
+                    case 'quarter':
+                        labels = ['Month 1', 'Month 2', 'Month 3'];
+                        data = [320, 285, 350];
+                        break;
+                }
+                
+                ordersChart.data.labels = labels;
+                ordersChart.data.datasets[0].data = data;
+                ordersChart.update();
+                
+            } catch (error) {
+                console.error('Error updating orders chart:', error);
+            }
+        }
+
+        async function loadCategoriesData() {
+            try {
+                const token = localStorage.getItem('adminToken');
+                const response = await fetch(`${API_BASE_URL}/categories`, {
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+                
+                if (response.ok) {
+                    const categories = await response.json();
+                    updateCategoriesChart(categories);
+                }
+            } catch (error) {
+                console.error('Error loading categories data:', error);
+            }
+        }
+
+        function updateCategoriesChart(categories) {
+            // For demo, using mock product counts per category
+            // In a real app, you'd get this from your API
+            const categoryData = categories.map(category => ({
+                name: category.name,
+                count: Math.floor(Math.random() * 50) + 10 // Mock product count
+            }));
+
+            categoriesChart.data.labels = categoryData.map(cat => cat.name);
+            categoriesChart.data.datasets[0].data = categoryData.map(cat => cat.count);
+            categoriesChart.update();
+
+            // Update legend
+            const legendContainer = document.getElementById('categoriesLegend');
+            legendContainer.innerHTML = '';
+            
+            categoryData.forEach((category, index) => {
+                const colors = ['#4361ee', '#4cc9f0', '#f8961e', '#f72585', '#4895ef'];
+                const legendItem = document.createElement('div');
+                legendItem.className = 'legend-item';
+                legendItem.innerHTML = `
+                    <div class="legend-color" style="background-color: ${colors[index % colors.length]}"></div>
+                    <span>${category.name}</span>
+                    <span style="font-weight: bold; margin-left: auto;">${category.count}</span>
+                `;
+                legendContainer.appendChild(legendItem);
+            });
+        }
+
+        function loadRecentActivity() {
+            const activityList = document.getElementById('recentActivity');
+            
+            // Sample activity data - replace with actual API calls
+            const activities = [
+                { type: 'user', message: 'New user registered: john.doe@example.com', time: '2 minutes ago' },
+                { type: 'order', message: 'New order #ORD-7842 placed', time: '15 minutes ago' },
+                { type: 'product', message: 'Product "Wireless Headphones" updated', time: '1 hour ago' },
+                { type: 'user', message: 'User sarah.wilson@example.com updated profile', time: '2 hours ago' },
+                { type: 'order', message: 'Order #ORD-7839 marked as completed', time: '3 hours ago' }
+            ];
+
+            activityList.innerHTML = '';
+            
+            activities.forEach(activity => {
+                const activityItem = document.createElement('div');
+                activityItem.className = 'activity-item';
+                
+                let iconClass = 'activity-user';
+                let icon = '👤';
+                
+                if (activity.type === 'order') {
+                    iconClass = 'activity-order';
+                    icon = '🛒';
+                } else if (activity.type === 'product') {
+                    iconClass = 'activity-product';
+                    icon = '📦';
+                }
+                
+                activityItem.innerHTML = `
+                    <div class="activity-icon ${iconClass}">${icon}</div>
+                    <div class="activity-details">
+                        <p>${activity.message}</p>
+                        <div class="activity-time">${activity.time}</div>
+                    </div>
+                `;
+                
+                activityList.appendChild(activityItem);
+            });
+        }
+    </script>
+</body>
+</html>

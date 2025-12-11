@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login - Eshop Dashboard</title>
+    <link rel="stylesheet" href="../css/index.css">
+ 
+</head>
+<body class="login-body">
+    <div class="login-container">
+        <div class="login-card">
+            <div class="login-header">
+                <h1>Eshop Admin</h1>
+                <p>Sign in to your dashboard</p>
+            </div>
+            <form class="login-form" id="loginForm">
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" name="email" required placeholder="admin@eshop.com">
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" required placeholder="Enter your password">
+                </div>
+                <button type="submit" class="btn btn-primary btn-login">Sign In</button>
+            </form>
+            <div id="error-message" class="error-message" style="display: none;"></div>
+            <div class="login-footer">
+                <p>&copy; 2024 Eshop Admin Panel. All rights reserved.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:3000/api/v1';
+
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const errorMessage = document.getElementById('error-message');
+            const loginBtn = document.querySelector('.btn-login');
+            
+            // Show loading state
+            loginBtn.textContent = 'Signing In...';
+            loginBtn.disabled = true;
+            errorMessage.style.display = 'none';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/users/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ email, password })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    // Check if the user is admin by decoding the JWT token
+                    try {
+                        const tokenPayload = JSON.parse(atob(data.token.split('.')[1]));
+                        if (!tokenPayload.isAdmin) {
+                            showError('Access denied. Admin privileges required.');
+                            return;
+                        }
+                        
+                        // Store token and redirect
+                        localStorage.setItem('adminToken', data.token);
+                        localStorage.setItem('userEmail', data.user);
+                        window.location.href = 'dashboard.html';
+                    } catch (parseError) {
+                        showError('Invalid token format');
+                    }
+                } else {
+                    showError(data.message || 'Login failed. Please check your credentials.');
+                }
+            } catch (error) {
+                showError('Network error. Please check if the backend server is running.');
+                console.error('Login error:', error);
+            } finally {
+                // Reset button state
+                loginBtn.textContent = 'Sign In';
+                loginBtn.disabled = false;
+            }
+        });
+
+        function showError(message) {
+            const errorMessage = document.getElementById('error-message');
+            errorMessage.textContent = message;
+            errorMessage.style.display = 'block';
+        }
+
+        // Check if already logged in and redirect
+        document.addEventListener('DOMContentLoaded', function() {
+            const token = localStorage.getItem('adminToken');
+            if (token) {
+                // Verify if token is valid and user is admin
+                try {
+                    const payload = JSON.parse(atob(token.split('.')[1]));
+                    if (payload.isAdmin) {
+                      window.location.replace('/dashboard');
+                    }
+                } catch (error) {
+                    // Token is invalid, clear it
+                    localStorage.removeItem('adminToken');
+                    localStorage.removeItem('userEmail');
+                }
+            }
+        });
+    </script>
+</body>
+</html>

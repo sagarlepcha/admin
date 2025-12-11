@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Categories - Eshop Admin</title>
+    <link rel="stylesheet" href="../css/categories.css">
+</head>
+
+<body>
+    <div class="app-container">
+      
+       <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="logo">
+            <h2>Eshop Admin</h2>
+        </div>
+        <ul class="nav-links">
+            <li><a href="dashboard.html"><i>📊</i> <span>Dashboard</span></a></li>
+            <li><a href="users.html"><i>👥</i> <span>Users</span></a></li>
+            <li><a href="products.html"><i>📦</i> <span>Products</span></a></li>
+            <li><a href="#" class="active"><i>📑</i> <span>Categories</span></a></li>
+            <li><a href="orders.html"><i>🛒</i> <span>Orders</span></a></li>
+        </ul>
+    </div>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <header class="main-header">
+                <div class="header-left">
+                    <h1>Categories</h1>
+                    <p>Manage product categories</p>
+                </div>
+                <div class="header-right">
+                    <button id="addCategoryBtn" class="btn btn-primary">Add New Category</button>
+                </div>
+            </header>
+
+            <main class="content-area">
+                <div class="category-table-container">
+                    <table id="categoryTable" class="category-table">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Icon</th>
+                                <th>Color</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Categories will be dynamically loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Add Category Modal -->
+    <div id="addCategoryModal" class="modal">
+        <div class="modal-content">
+            <h2>Add New Category</h2>
+            <form id="addCategoryForm">
+                <label for="name">Category Name:</label>
+                <input type="text" id="name" name="name" required placeholder="Enter category name">
+                
+                <label for="icon">Icon (Emoji or Code):</label>
+                <input type="text" id="icon" name="icon" placeholder="e.g., 📱 or phone">
+                
+                <label for="color">Color (Hex Code):</label>
+                <input type="text" id="color" name="color" placeholder="e.g., #3498db">
+                
+                <button type="submit" class="btn btn-primary">Add Category</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:3000/api/v1';
+
+        document.addEventListener('DOMContentLoaded', function() {
+            // Load categories when the page is ready
+            loadCategories();
+
+            // Add Category Button
+            document.getElementById('addCategoryBtn').addEventListener('click', function() {
+                document.getElementById('addCategoryModal').style.display = 'block';
+            });
+
+            // Add New Category Form
+            document.getElementById('addCategoryForm').addEventListener('submit', async function(e) {
+                e.preventDefault();
+                
+                const name = document.getElementById('name').value;
+                const icon = document.getElementById('icon').value;
+                const color = document.getElementById('color').value;
+
+                try {
+                    const response = await fetch(`${API_BASE_URL}/categories`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${localStorage.getItem('adminToken')}`,
+                        },
+                        body: JSON.stringify({ 
+                            name, 
+                            icon: icon || undefined, 
+                            color: color || undefined 
+                        }),
+                    });
+
+                    const data = await response.json();
+                    if (response.ok) {
+                        loadCategories(); // Reload category table
+                        document.getElementById('addCategoryModal').style.display = 'none';
+                        document.getElementById('addCategoryForm').reset();
+                        alert('Category added successfully!');
+                    } else {
+                        alert(data.message || 'Error adding category.');
+                    }
+                } catch (error) {
+                    console.error('Error adding category:', error);
+                    alert('Failed to add category. Please try again.');
+                }
+            });
+
+            // Close modal when clicking outside
+            window.addEventListener('click', function(event) {
+                const modal = document.getElementById('addCategoryModal');
+                if (event.target === modal) {
+                    modal.style.display = 'none';
+                }
+            });
+        });
+
+        // Load Categories Function
+        async function loadCategories() {
+            try {
+                const token = localStorage.getItem('adminToken');
+                if (!token) {
+                    alert('Please log in first');
+                    window.location.href = 'login.html';
+                    return;
+                }
+
+                const response = await fetch(`${API_BASE_URL}/categories`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`,
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch categories');
+                }
+
+                const categories = await response.json();
+                const categoryTableBody = document.querySelector('#categoryTable tbody');
+                categoryTableBody.innerHTML = '';
+
+                if (categories.length === 0) {
+                    categoryTableBody.innerHTML = `
+                        <tr>
+                            <td colspan="4" class="empty-state">
+                                <p>No categories found. Click "Add New Category" to create one.</p>
+                            </td>
+                        </tr>
+                    `;
+                    return;
+                }
+
+                categories.forEach(category => {
+                    const row = document.createElement('tr');
+                    
+                    // Display icon if available
+                    const iconDisplay = category.icon ? 
+                        `<span class="category-icon">${category.icon}</span>` : 
+                        '<span style="color: #bdc3c7;">—</span>';
+                    
+                    // Display color if available
+                    const colorDisplay = category.color ? 
+                        `<span class="color-preview" style="background-color: ${category.color};"></span>${category.color}` : 
+                        '<span style="color: #bdc3c7;">—</span>';
+                    
+                    row.innerHTML = `
+                        <td>${category.name}</td>
+                        <td>${iconDisplay}</td>
+                        <td>${colorDisplay}</td>
+                        <td>
+                            <button class="btn btn-delete" onclick="deleteCategory('${category.id}')">Delete</button>
+                        </td>
+                    `;
+                    categoryTableBody.appendChild(row);
+                });
+            } catch (error) {
+                console.error('Error loading categories:', error);
+                const categoryTableBody = document.querySelector('#categoryTable tbody');
+                categoryTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="4" class="empty-state">
+                            <p>Error loading categories. Please try again.</p>
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+
+        // Delete Category Function
+        async function deleteCategory(categoryId) {
+            if (confirm('Are you sure you want to delete this category? This action cannot be undone.')) {
+                try {
+                    const response = await fetch(`${API_BASE_URL}/categories/${categoryId}`, {
+                        method: 'DELETE',
+                        headers: {
+                            'Authorization': `Bearer ${localStorage.getItem('adminToken')}`,
+                        },
+                    });
+
+                    const data = await response.json();
+                    if (response.ok) {
+                        loadCategories(); // Reload category table
+                        alert('Category deleted successfully!');
+                    } else {
+                        alert(data.message || 'Error deleting category.');
+                    }
+                } catch (error) {
+                    console.error('Error deleting category:', error);
+                    alert('Failed to delete category. Please try again.');
+                }
+            }
+        }
+    </script>
+</body>
+</html>
